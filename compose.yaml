@@ -1,0 +1,105 @@
+services:
+  grafana:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    image: grafana/grafana:11.6.0
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /boards/overview.json
+      REPORT_HOST: postgres:5432
+      REPORT_PASSWORD: ${REPORT_PASSWORD:?set REPORT_PASSWORD}
+      IDA_BOARDS: /boards
+      LOKI_URL: http://loki:3100
+    volumes:
+      - grafana_state:/var/lib/grafana
+      - ./infrastructure/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infrastructure/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infrastructure/grafana/boards:/boards:ro
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ida
+      REPORT_PASSWORD: ${REPORT_PASSWORD:?set REPORT_PASSWORD}
+      IDA_DB_PASSWORD: ${IDA_DB_PASSWORD:?set IDA_DB_PASSWORD}
+    volumes:
+      - postgres_state:/var/lib/postgresql/data
+      - ./infrastructure/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ida"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  migrate:
+    build: &python_build
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: ida
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+  worker:
+    profiles: [intake]
+    build: *python_build
+    command: ["/app/.venv/bin/python", "-B", "-m", "ida.jobs"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: &worker_env
+      PGHOST: postgres
+      PGUSER: ida_worker
+      PGDATABASE: ida
+      PGPASSWORD: ${IDA_DB_PASSWORD:?set IDA_DB_PASSWORD}
+      IDA_MODE: synthetic
+      IDA_SOURCE: lab-org-1
+  intake:
+    profiles: [intake]
+    build: *python_build
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      grafana:
+        condition: service_started
+    environment:
+      <<: *worker_env
+      GRAFANA_URL: http://grafana:3000
+      IDA_VIEWER_TOKEN: ${IDA_VIEWER_TOKEN:-}
+  lab:
+    image: python:3.12-slim
+    command: ["python", "-B", "/app.py"]
+    environment:
+      LAB_HOST: 0.0.0.0
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./infrastructure/lab/app.py:/app.py:ro
+      - events:/events
+  alloy:
+    image: grafana/alloy:v1.8.3
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      LAB_LOG: /events/requests.log
+      LOKI_URL: http://loki:3100
+    volumes:
+      - ./infrastructure/config.alloy:/etc/alloy/config.alloy:ro
+      - events:/events:ro
+      - positions:/var/lib/alloy/data
+    depends_on: [lab, loki]
+  loki:
+    image: grafana/loki:3.5.1
+    command: ["-config.file=/etc/loki/ida.yaml"]
+    volumes:
+      - ./infrastructure/loki.yaml:/etc/loki/ida.yaml:ro
+volumes:
+  grafana_state:
+  postgres_state:
+  events:
+  positions:

@@ -171,3 +171,13 @@ Python 校验结构、编号归属、引用存在性和数量限制。校验失�
 ## 官方参考
 
 [面板注释](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/annotate-visualizations/) · [注释 API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/annotations/) · [Actions 与数据链接](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/configure-data-links/) · [PostgreSQL 数据源](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/)
+
+## T04 隔离实现与目标设计的差异
+
+当前入口为 ida-overview 面板 4，映射到 ida-lab / test。HTTPX 只读轮询 Grafana，psycopg 在单次事务中写入 intake 回执。source 标识固定的 Grafana 实例和组织，与 annotation_id 共同去重。activation 记录建库时间，早于该时间创建的注释不会导入。Grafana 数据库账号只能读取不含说明正文的 receipts 视图。Grafana 自身的注释仍可被同一工作区读者看到。
+
+## T05 任务与修订
+
+Alembic 管理数据库升级。轮询器锁定首版记录后核对最新版本，按原时间窗追加修订，保留历次输入。旧版本提交产生冲突回执。
+
+独立执行进程通过 PostgreSQL 行锁和 SKIP LOCKED 领取任务。每次领取产生唯一令牌，有效期 180 秒。派发前超时可重新领取，派发后超时标记失败，避免重复执行。写回必须持有有效令牌。当前仅模拟派发和完成，不生成诊断结论。

@@ -1,0 +1,111 @@
+{
+  "title": "IDA · Incident Investigation",
+  "uid": "ida-investigation",
+  "schemaVersion": 40,
+  "editable": false,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/ida-overview",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "request_id",
+        "label": "Request ID",
+        "current": {
+          "text": "enter-id",
+          "value": "enter-id"
+        },
+        "options": [],
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Scope · ida-lab / test",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**01**　Copy a request ID from the failure list.　 **02**　Paste it in Request ID and press Enter.　 **03**　Compare the matching records.\n\nSynthetic traffic · Evidence only · No AI inference"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Matching evidence · exact ID",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "ida-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"ida-lab\",environment=\"test\"} | json | request_id=\"${request_id:regex}\"",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "ida-loki"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP 500 · reference events in this window",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 9
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "ida-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"ida-lab\",environment=\"test\"} | json | status=\"500\"",
+          "queryType": "range",
+          "datasource": {
+            "type": "loki",
+            "uid": "ida-loki"
+          }
+        }
+      ]
+    }
+  ]
+}

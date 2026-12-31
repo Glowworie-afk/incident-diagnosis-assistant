@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: IDA Logs
+    type: loki
+    access: proxy
+    uid: ida-loki
+    url: $LOKI_URL
+    isDefault: true
+    editable: false

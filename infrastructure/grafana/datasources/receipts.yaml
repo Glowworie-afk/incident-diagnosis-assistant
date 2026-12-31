@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: IDA receipts
+    type: postgres
+    uid: ida-receipts
+    url: $REPORT_HOST
+    user: ida_reader
+    secureJsonData:
+      password: $REPORT_PASSWORD
+    jsonData:
+      database: ida
+      sslmode: disable
+      postgresVersion: 1600
+    editable: false

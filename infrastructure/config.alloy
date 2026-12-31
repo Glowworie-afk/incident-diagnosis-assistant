@@ -1,0 +1,10 @@
+loki.source.file "lab" {
+	targets    = [{__path__ = sys.env("LAB_LOG"), service = "ida-lab", environment = "test"}]
+	forward_to = [loki.write.lab.receiver]
+}
+
+loki.write "lab" {
+	endpoint {
+		url = sys.env("LOKI_URL") + "/loki/api/v1/push"
+	}
+}
