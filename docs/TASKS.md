@@ -1,6 +1,6 @@
 # IncidentDiagnosisAssistant 开发任务与验收
 
-**当前里程碑 M0 · 工程初始化。** 下一项为 T03。编号沿用 [PRD](PRD.md)，系统边界见 [架构](ARCHITECTURE.md)。七天计划按原定 Day 2 至 Day 7 排列，日期为目标，完成以实测为准。
+**当前里程碑 T05 · 任务与修订。** 原生进程验证通过，容器启动待验收。编号沿用 [PRD](PRD.md)，系统边界见 [架构](ARCHITECTURE.md)。七天计划按原定 Day 2 至 Day 7 排列，日期为目标，完成以实测为准。
 
 ## 已有成果
 
@@ -40,3 +40,22 @@
 - **G1 · 真实数据与共享部署阻塞。** PoC 作者数值 ID 为 0，Viewer 可读同工作区注释与报告。T04 起验证可信身份及注释、数据源、报告、分享入口的授权边界。任一失败均限制为隔离合成数据。更换入口前确认交互方案。
 - **G2 · 人工 UAT 待确认。** T09 后由用户实际完成调查与修订，记录确认结果。自动化通过不能替代用户确认。
 - 任务状态变化时附验证命令、结果、失败原因和待测项。首版不扩展到自动修复、独立前端或多租户。
+
+## T03 验证记录
+
+- Grafana 11.6.0、Alloy 1.8.3、Loki 3.5.1 和最小 Python 测试服务以独立进程运行。合成请求真实返回 HTTP 500 与 200。通过 Grafana 数据源代理分别按 ID 查询，每个命中一条，随机 ID 返回零条。
+- Chromium 打开应用概览和调查面板，验证故障记录可按 ID 筛选。未执行人工 UAT。报告生成、追踪数据与 AI 分析尚未接入。
+- Docker Compose v2.35.1 配置解析通过。当前环境缺少 Docker 引擎，尚需在容器内验证启动、挂载权限、服务发现与 PostgreSQL 17 健康检查。PostgreSQL 不参与本次日志读写。
+- 地址栏检查未通过。Grafana 11.6.0 的文本变量在启用 skipUrlSync 后仍将测试 ID 写入 URL。仅限合成 ID，严禁用此输入框收集补充证据。
+
+## T04 验证记录
+
+- 单工作区实验运行 Grafana 11.6.0、PostgreSQL 19 测试构建和 Python 轮询器。Chromium 提交区间注释，回执显示 Queued，数据库记录固定 UTC 时间窗。点注释和非受管面板分别返回 Invalid interval 与 Unmapped panel。普通标签忽略。两次轮询后只有三条回执。
+- 同一来源与注释 ID 只受理一次。独立新建的相同描述算不同请求。无分析执行者，Queued 不代表已完成诊断。T05 接续任务领取和版本管理。
+- 仍需验证 Compose 内 PostgreSQL 17 初始化、超量分页、G1 身份隔离和人工 UAT。允许合成数据演示，禁止共享或接入真实环境。
+
+## T05 验证记录
+
+- PostgreSQL 空库迁移和带原记录的升级通过。并发领取仅一方成功，同一版本并发修订仅生成一个新版本。超时后旧执行者无法写回。
+- Chromium 提交首次调查，Grafana API 提交修订及重复基础版本。[页面](screenshots/IDA-Revisions.png)显示 v1、v2 和冲突回执。仅验证合成数据演练，Docker 启动及用户验收待完成。
+- 复测需独立空库 ida_disposable_test、角色 ida_worker 和 ida_reader。配置本机 PostgreSQL 连接变量，以库所有者执行 `PGDATABASE=ida_disposable_test PYTHONPATH=src uv run --locked python tests/integration/check_jobs.py`。
