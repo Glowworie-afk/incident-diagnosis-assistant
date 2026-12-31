@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: IDA
+    type: file
+    options:
+      path: $IDA_BOARDS
